@@ -87,6 +87,19 @@ It needs InputPlumber and steamos-manager (default on Bazzite handheld images).
 | `ally-rgb-mcu.py` | `~/.local/bin/` (needs passwordless `sudo` for this script) |
 | `ally-power-cycle.service` | `~/.config/systemd/user/`, then `systemctl --user enable --now ally-power-cycle` |
 
+## Optional: rings off while asleep
+
+When the Ally sleeps, the controller drops back to a single colour on both sticks (your left
+colour), so the rings stay lit in the wrong colour. `companion/ally-leds-sleep.service` turns
+them off right before sleep, and the plugin restores your lighting when it wakes up.
+
+1. Put `ally-rgb-mcu.py` somewhere (e.g. `~/.local/bin/`) and fix the path in the service file.
+2. `sudo cp companion/ally-leds-sleep.service /etc/systemd/system/`
+3. `sudo systemctl daemon-reload && sudo systemctl enable ally-leds-sleep`
+
+Note: hooks in `/etc/systemd/system-sleep/` don't run on Bazzite (systemd only reads
+`/usr/lib/systemd/system-sleep/`, which is read-only), hence the service.
+
 ## Technical notes
 
 - **Solid / Breathe:** `/sys/class/leds/ally:rgb:joystick_rings/multi_intensity`, four zones of

@@ -1,0 +1,15 @@
+# Turns the rings off right before the Ally goes to sleep. While asleep the MCU
+# falls back to its own single colour on both sticks, which looks wrong if you
+# use different colours per stick. The plugin puts your colours back on wake.
+#
+# Change the path below to wherever you put ally-rgb-mcu.py.
+[Unit]
+Description=Turn the joystick rings off before sleep
+Before=sleep.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /home/YOUR_USER/.local/bin/ally-rgb-mcu.py auto bright:0
+
+[Install]
+WantedBy=sleep.target
