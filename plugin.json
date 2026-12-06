@@ -1,0 +1,18 @@
+{
+  "name": "Ally LEDs",
+  "author": "Arardeth",
+  "flags": [
+    "root"
+  ],
+  "api_version": 1,
+  "publish": {
+    "tags": [
+      "rgb",
+      "led",
+      "ally",
+      "root"
+    ],
+    "description": "Simple joystick ring colour and brightness control for the ROG Xbox Ally X.",
+    "image": ""
+  }
+}

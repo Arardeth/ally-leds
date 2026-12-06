@@ -1,0 +1,12 @@
+[Unit]
+Description=Armoury Crate button cycles Quiet/Balanced/Performance
+After=steamos-manager.service
+Wants=steamos-manager.service
+
+[Service]
+ExecStart=/usr/bin/python3 -I %h/.local/bin/ally-power-cycle.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target
