@@ -1,18 +1,13 @@
-"""Ally LEDs - joystick ring control for ROG (Xbox) Ally X on Bazzite.
-
-Two ways to drive the rings:
-  * Solid colour: kernel LED class device /sys/class/leds/ally:rgb:joystick_rings
-    (multi_intensity = one 0xRRGGBB per zone, brightness 0-255).
-  * Hardware effects (breathe / rainbow / spiral): ASUS Aura feature reports sent
-    straight to the N-KEY MCU on USB interface 2; the MCU animates them itself,
-    so they cost no CPU.
-The MCU also has its own lighting brightness (0-3) that Windows can leave at 0,
-which makes every colour invisible; it is raised whenever we apply.
-
-Anything else that writes the rings (e.g. the Armoury Crate profile flash in
-~/.local/bin/ally-power-cycle.py) can touch TRIGGER afterwards to make this
-plugin re-apply the configured state.
-"""
+# Ally LEDs - joystick ring lights for the ROG Xbox Ally X
+#
+# Solid and breathe go through the kernel LED device (sysfs), rainbow and
+# spiral are built into the controller so we just tell the MCU which one to run.
+#
+# Heads up: if you used Windows before, the MCU's own brightness might be stuck
+# at 0 and nothing lights up no matter what you write. We bump it every apply.
+#
+# Other scripts can touch TRIGGER to make us re-apply (my Armoury Crate flash
+# script does this when it's done).
 import asyncio
 import fcntl
 import json
@@ -25,16 +20,16 @@ import decky
 LED = "/sys/class/leds/ally:rgb:joystick_rings"
 SETTINGS = os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "settings.json")
 TRIGGER = os.path.join(decky.DECKY_USER_HOME, ".cache", "ally-leds", "reapply")
-# Touched by the Armoury Crate flash script while it owns the rings.
+# flash script touches this while it's using the rings, so breathe backs off
 PAUSE = os.path.join(decky.DECKY_USER_HOME, ".cache", "ally-leds", "pause")
-# Breathe is animated here (the MCU's own breathe fades out, sits dark, then snaps on).
+# doing breathe ourselves, the MCU version fades out, sits dark for ages and then just snaps back on
 BREATHE_PERIOD = {0: 5.0, 1: 3.2, 2: 1.8}  # seconds per breath: slow, medium, fast
 BREATHE_HZ = 30
 MODES = {"solid": 0x00, "breathe": 0x01, "rainbow": 0x02, "spiral": 0x03}
 SPEEDS = {0: 0xE1, 1: 0xEB, 2: 0xF5}  # slow, medium, fast
 DEFAULTS = {"enabled": False, "mode": "solid", "color": 0x8000FF, "color_right": None,
             "brightness": 255, "speed": 1}
-# multi_intensity zone indexes per stick (verified on RC73XA)
+# 4 zones, first two are the left stick
 ZONES_LEFT = (0, 1)
 ZONES_RIGHT = (2, 3)
 REPORT_SIZE = 64
@@ -132,9 +127,8 @@ def save_settings(s):
 
 
 def apply(s, force_persist=False, force_send=False):
-    """Push settings to the rings. MCU reports are only sent when something the MCU
-    owns changes (mode, effect speed/level): re-sending the effect command restarts
-    its animation, and skipping it keeps colour/brightness tweaks fast."""
+    # only talk to the MCU when the mode/speed/level actually changes, resending
+    # the effect restarts the animation and makes the sliders laggy
     bright = max(0, min(255, int(s["brightness"])))
     left = int(s["color"]) & 0xFFFFFF
     right = int(s["color_right"]) & 0xFFFFFF
@@ -160,8 +154,7 @@ def apply(s, force_persist=False, force_send=False):
         return
     _breathe["s"] = None
     if sw:
-        # The driver ignores the LED class 'brightness' for these rings, so dim by
-        # scaling the colour itself and keep brightness at max.
+        # driver ignores the brightness file, so just dim the colour instead
         on = hw_mode == "solid"
         lv, rv = (_scale(left, bright), _scale(right, bright)) if on else (0, 0)
         _write_zones(lv, rv)
@@ -241,8 +234,7 @@ class Plugin:
             decky.logger.error(f"initial apply: {e}")
         asyncio.get_event_loop().create_task(_breathe_loop())
         trig = _trigger_mtime()
-        # CLOCK_BOOTTIME keeps counting during suspend while CLOCK_MONOTONIC does not,
-        # so a growing gap means we just resumed.
+        # cheap resume detection: boottime keeps ticking during sleep, monotonic doesn't
         gap = time.clock_gettime(time.CLOCK_BOOTTIME) - time.monotonic()
         while True:
             await asyncio.sleep(0.5)

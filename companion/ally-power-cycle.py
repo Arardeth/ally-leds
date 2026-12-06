@@ -1,18 +1,12 @@
 #!/usr/bin/python3 -I
-"""Cycle Steam's performance profile (quiet -> balanced -> performance) when the
-Armoury Crate button is pressed.
-
-The InputPlumber profile ~/.config/inputplumber/ally-power-cycle.yaml maps the
-button to F19 on the "InputPlumber Keyboard" device. This script:
-  * keeps that profile loaded on every InputPlumber composite device,
-  * watches the keyboard device for F19 presses,
-  * asks Steam (via its local CEF debug port) to set the client setting
-    steamos_platform_performance_profile to the next profile, exactly like the
-    Quick Access menu does, so Steam's UI stays in sync and Steam keeps it;
-    falls back to steamos-manager over D-Bus if Steam is unreachable,
-  * flashes the joystick LED rings for 2 s (quiet=blue, balanced=purple,
-    performance=red), then restores the rings' previous colour/brightness.
-"""
+# Armoury Crate button -> cycle quiet / balanced / performance
+#
+# The InputPlumber profile (ally-power-cycle.yaml) turns the button into F19,
+# this listens for it and asks Steam to switch profile through its CEF debug
+# port. Setting it straight through steamos-manager works too but Steam's menu
+# doesn't notice and flips it back, so that's only the fallback.
+#
+# Rings flash blue / purple / red for 2s so you know where you landed.
 import base64, json, os, re, select, socket, struct, subprocess, sys, threading, time, urllib.request
 
 PROFILE = os.path.expanduser("~/.config/inputplumber/ally-power-cycle.yaml")
@@ -67,7 +61,7 @@ _flash = {"thread": None, "stop": None}
 
 
 def flash(profile):
-    """Start a flash in the background, cancelling (and restoring after) any running one."""
+    # kill any flash that's still going, then start the new one
     old_t, old_stop = _flash["thread"], _flash["stop"]
     if old_t and old_t.is_alive():
         old_stop.set()
@@ -79,7 +73,7 @@ def flash(profile):
 
 
 def _flash_run(profile, stop, seconds=2.0, period=0.5):
-    """Blink the joystick rings in the profile's colour, then restore their previous state."""
+    # blink, then put back whatever was there before
     def rd(f):
         with open(f"{LED}/{f}") as fh:
             return fh.read().strip()
@@ -88,7 +82,7 @@ def _flash_run(profile, stop, seconds=2.0, period=0.5):
         with open(f"{LED}/{f}", "w") as fh:
             fh.write(v)
 
-    # Tell the Ally LEDs plugin to pause its own animation (breathe) while we flash.
+    # ask the plugin to stop breathing for a sec
     pause = os.path.expanduser("~/.cache/ally-leds/pause")
     if os.path.isdir(os.path.dirname(pause)):
         try:
@@ -102,8 +96,7 @@ def _flash_run(profile, stop, seconds=2.0, period=0.5):
     except OSError as e:
         log("led read:", e)
         return
-    # The MCU has its own lighting brightness (0-3); Windows left it at 0, which makes
-    # every colour invisible. Make sure it is up before flashing (cheap, idempotent).
+    # MCU brightness can be stuck at 0 (thanks Windows), bump it first
     r = run("sudo", "-n", "/usr/bin/python3", "-I", MCU_TOOL, "auto", "bright:3")
     if r.returncode != 0:
         log("mcu brightness:", r.stderr.strip()[:200])
@@ -127,8 +120,7 @@ def _flash_run(profile, stop, seconds=2.0, period=0.5):
             wr("brightness", saved_b)
         except OSError as e:
             log("led restore:", e)
-        # If the Ally LEDs Decky plugin is installed, ask it to re-apply its
-        # configured state (needed to restart hardware effects like rainbow).
+        # let the plugin redo its thing (rainbow etc. needs a restart after this)
         try:
             os.remove(pause)
         except OSError:
@@ -153,7 +145,7 @@ def rumble(times):
 
 
 def cef_eval(expr, title="SharedJSContext"):
-    """Evaluate JS in Steam's CEF context via the local devtools websocket."""
+    # run some JS inside Steam through the devtools websocket
     tabs = json.load(urllib.request.urlopen("http://127.0.0.1:8080/json", timeout=3))
     url = next(t["webSocketDebuggerUrl"] for t in tabs if t["title"] == title)
     path = url.split("127.0.0.1:8080", 1)[1]
@@ -203,8 +195,8 @@ def cef_eval(expr, title="SharedJSContext"):
         s.close()
 
 
-# Same thing Steam's UI does: serialize CMsgClientSettings{steamos_platform_performance_profile (22010): v}
-# and pass it to SteamClient.Settings.SetSetting.
+# same thing the QAM does: protobuf CMsgClientSettings with field 22010
+# (steamos_platform_performance_profile), base64'd into SetSetting
 SET_JS = ("(()=>{const v=%s;const e=[];const w=n=>{while(n>127){e.push((n&127)|128);n>>>=7;}e.push(n);};"
           "const s=new TextEncoder().encode(v);w((22010<<3)|2);w(s.length);for(const x of s)e.push(x);"
           "let t='';for(const x of e)t+=String.fromCharCode(x);"

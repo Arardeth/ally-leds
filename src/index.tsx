@@ -41,7 +41,7 @@ const PRESETS: { name: string; color: number }[] = [
   { name: "Teal", color: 0x00ff80 },
 ];
 
-// Steam's gamepad navigation puts the "gpfocus" class on the focused element.
+// gpfocus = whatever the controller is currently on
 const CSS = `
 .ally-leds-swatch, .ally-leds-mode { transition: transform 80ms ease, box-shadow 80ms ease; }
 .ally-leds-swatch.gpfocus, .ally-leds-swatch:focus-visible {
@@ -77,8 +77,8 @@ function Content() {
     getSettings().then(setS);
   }, []);
 
-  // Send immediately; while a call is running keep only the newest value, so
-  // dragging a slider never queues up stale updates.
+  // send right away, but if a call is still running just remember the latest
+  // value, otherwise dragging the slider piles up old updates
   const push = async (n: Settings) => {
     if (inflight.current) {
       pending.current = n;

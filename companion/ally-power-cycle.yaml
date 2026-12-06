@@ -1,7 +1,6 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/ShadowBlip/InputPlumber/main/rootfs/usr/share/inputplumber/schema/device_profile_v1.json
-# Copy of /usr/share/inputplumber/profiles/default.yaml with one change:
-# Armoury Crate short press (capability "Keyboard") sends F19, which
-# ~/.local/bin/ally-power-cycle.py turns into a Quiet/Balanced/Performance cycle.
+# InputPlumber's default.yaml, except the Armoury Crate button sends F19
+# (not F20, that one is mic mute and toggles your mic lol)
 version: 1
 kind: DeviceProfile
 name: Ally Power Cycle

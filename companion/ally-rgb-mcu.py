@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""Send ROG Ally lighting feature reports directly to the N-KEY MCU (USB interface 2).
+"""Poke the Ally lighting MCU directly (USB interface 2). Needs root.
 
 usage: ally-rgb-mcu.py <hidraw path | auto> <cmd>...
   cmds: bright:<0-3>   -> 5D BA C5 C4 <level>
@@ -24,7 +24,7 @@ def send(fd, data):
 
 
 def find_hidraw():
-    """hidraw node of the ROG Ally N-KEY MCU, USB interface 2 (lighting)."""
+    # the lighting one is interface 2
     for name in sorted(os.listdir("/sys/class/hidraw")):
         dev = os.path.realpath(f"/sys/class/hidraw/{name}/device")
         try:
